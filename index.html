@@ -1690,22 +1690,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    // Helper otomatis memuat library SheetJS jika belum tersedia di halaman
-    function ensureXlsxLoaded() {
-      return new Promise((resolve, reject) => {
-        if (typeof XLSX !== 'undefined') {
-          resolve();
-          return;
-        }
-
-        const script = document.createElement('script');
-        script.src = 'https://cloudflare.com';
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error('Gagal mengunduh library Excel dari CDN.'));
-        document.head.appendChild(script);
-      });
-    }
-
     function exportRekapToExcel() {
       const selectedProgram = document.getElementById('admin-filter-program')?.value || '';
       const selectedDate = document.getElementById('admin-filter-date')?.value || '';
