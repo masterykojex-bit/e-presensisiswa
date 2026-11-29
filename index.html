@@ -1694,7 +1694,6 @@
       const selectedProgram = document.getElementById('admin-filter-program')?.value || '';
       const selectedDate = document.getElementById('admin-filter-date')?.value || '';
 
-      // Ambil data yang sedang tampil sesuai filter program aktif
       const dataToExport = (allRekapRecordsCache || []).filter((r) => {
         if (!selectedProgram) return true;
         return getProgramByRecord(r) === selectedProgram;
@@ -1710,105 +1709,212 @@
         return;
       }
 
-      // Helper escape karakter khusus XML
       const escXml = (val) => String(val ?? '-')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+
+      const colLetter = (idx) => {
+        let s = '';
+        for (let n = idx + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+          s = String.fromCharCode(((n - 1) % 26) + 65) + s;
+        }
+        return s;
+      };
 
       const headers = [
-        { label: 'No', width: 35 },
-        { label: 'Tanggal', width: 85 },
-        { label: 'NIK', width: 120 },
-        { label: 'Nama Peserta', width: 160 },
-        { label: 'Nama Program', width: 180 },
-        { label: 'Jenis Presensi', width: 110 },
-        { label: 'Jam Masuk', width: 75 },
-        { label: 'Jam Pulang', width: 75 },
-        { label: 'Status', width: 85 },
-        { label: 'Durasi', width: 85 },
-        { label: 'Lokasi Masuk', width: 200 },
-        { label: 'Link Foto Masuk', width: 160 },
-        { label: 'Link TTD Masuk', width: 160 },
-        { label: 'Link Foto Pulang', width: 160 }
+        { label: 'No', width: 6 },
+        { label: 'Tanggal', width: 15 },
+        { label: 'NIK', width: 20 },
+        { label: 'Nama Peserta', width: 28 },
+        { label: 'Nama Program', width: 32 },
+        { label: 'Jenis Presensi', width: 18 },
+        { label: 'Jam Masuk', width: 13 },
+        { label: 'Jam Pulang', width: 13 },
+        { label: 'Status', width: 15 },
+        { label: 'Durasi', width: 15 },
+        { label: 'Lokasi Masuk', width: 38 },
+        { label: 'Link Foto Masuk', width: 30 },
+        { label: 'Link TTD Masuk', width: 30 },
+        { label: 'Link Foto Pulang', width: 30 }
       ];
 
-      // Buat definisi lebar kolom
-      const colsXml = headers.map(h => `<Column ss:AutoFitWidth="0" ss:Width="${h.width}"/>`).join('');
+      // Susun XML untuk Sheet1
+      const colsXml = `<cols>${headers.map((h, i) => `<col min="${i + 1}" max="${i + 1}" width="${h.width}" customWidth="1"/>`).join('')}</cols>`;
 
-      // Buat baris Header (Tebal & Latar Biru Tua #0F3562)
-      const headerRowXml = `<Row ss:Height="24">` +
-        headers.map(h => `<Cell ss:StyleID="HeaderStyle"><Data ss:Type="String">${escXml(h.label)}</Data></Cell>`).join('') +
-        `</Row>`;
+      let rowsXml = `<row r="1">` +
+        headers.map((h, cIdx) => `<c r="${colLetter(cIdx)}1" t="inlineStr" s="1"><is><t>${escXml(h.label)}</t></is></c>`).join('') +
+        `</row>`;
 
-      // Buat baris data
-      const dataRowsXml = dataToExport.map((r, index) => {
+      dataToExport.forEach((r, rIdx) => {
+        const rowNum = rIdx + 2;
         const progName = getProgramByRecord(r) || '-';
-        const cells = [
-          { type: 'Number', val: index + 1 },
-          { type: 'String', val: r.tanggal || '-' },
-          { type: 'String', val: String(r.nik || '-') }, // Teks murni, NIK aman 100%
-          { type: 'String', val: r.nama || '-' },
-          { type: 'String', val: progName },
-          { type: 'String', val: r.jenisPresensi || 'Presensi Harian' },
-          { type: 'String', val: r.checkIn || '-' },
-          { type: 'String', val: r.checkOut || '-' },
-          { type: 'String', val: r.status || '-' },
-          { type: 'String', val: r.durasi || '-' },
-          { type: 'String', val: r.lokasiIn || '-' },
-          { type: 'String', val: r.fotoIn || '-' },
-          { type: 'String', val: r.ttdIn || '-' },
-          { type: 'String', val: r.fotoOut || '-' }
+        const vals = [
+          { num: true, val: rIdx + 1 },
+          { num: false, val: r.tanggal || '-' },
+          { num: false, val: String(r.nik || '-') }, // Inline String: NIK aman 100%
+          { num: false, val: r.nama || '-' },
+          { num: false, val: progName },
+          { num: false, val: r.jenisPresensi || 'Presensi Harian' },
+          { num: false, val: r.checkIn || '-' },
+          { num: false, val: r.checkOut || '-' },
+          { num: false, val: r.status || '-' },
+          { num: false, val: r.durasi || '-' },
+          { num: false, val: r.lokasiIn || '-' },
+          { num: false, val: r.fotoIn || '-' },
+          { num: false, val: r.ttdIn || '-' },
+          { num: false, val: r.fotoOut || '-' }
         ];
 
-        return `<Row ss:Height="20">` +
-          cells.map(c => `<Cell ss:StyleID="CellStyle"><Data ss:Type="${c.type}">${escXml(c.val)}</Data></Cell>`).join('') +
-          `</Row>`;
-      }).join('');
+        rowsXml += `<row r="${rowNum}">` +
+          vals.map((cell, cIdx) => {
+            const ref = `${colLetter(cIdx)}${rowNum}`;
+            return cell.num
+              ? `<c r="${ref}"><v>${cell.val}</v></c>`
+              : `<c r="${ref}" t="inlineStr"><is><t>${escXml(cell.val)}</t></is></c>`;
+          }).join('') +
+          `</row>`;
+      });
 
-      // Struktur lengkap Microsoft Excel SpreadsheetML
-      const excelXml = `<?xml version="1.0" encoding="UTF-8"?>
-    <?mso-application progid="Excel.Sheet"?>
-    <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
-      xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:x="urn:schemas-microsoft-com:office:excel"
-      xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
-      <Styles>
-        <Style ss:ID="HeaderStyle">
-          <Font ss:Bold="1" ss:Color="#FFFFFF" ss:Size="10"/>
-          <Interior ss:Color="#0F3562" ss:Pattern="Solid"/>
-          <Alignment ss:Vertical="Center" ss:Horizontal="Center"/>
-          <Borders>
-            <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
-            <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
-          </Borders>
-        </Style>
-        <Style ss:ID="CellStyle">
-          <Font ss:Size="10"/>
-          <Alignment ss:Vertical="Center"/>
-          <Borders>
-            <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/>
-            <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/>
-          </Borders>
-        </Style>
-      </Styles>
-      <Worksheet ss:Name="Rekap Absensi">
-        <Table>
-          ${colsXml}
-          ${headerRowXml}
-          ${dataRowsXml}
-        </Table>
-      </Worksheet>
-    </Workbook>`;
+      // 5 Komponen Wajib Standar OpenXML (.xlsx)
+      const files = [
+        {
+          name: '[Content_Types].xml',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <Types xmlns="http://openxmlformats.org">
+      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+      <Default Extension="xml" ContentType="application/xml"/>
+      <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+      <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+    </Types>`
+        },
+        {
+          name: '_rels/.rels',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <Relationships xmlns="http://openxmlformats.org">
+      <Relationship Id="rId1" Type="http://openxmlformats.org" Target="xl/workbook.xml"/>
+    </Relationships>`
+        },
+        {
+          name: 'xl/workbook.xml',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <workbook xmlns="http://openxmlformats.org" xmlns:r="http://openxmlformats.org">
+      <sheets>
+        <sheet name="Rekap Absensi" sheetId="1" r:id="rId1"/>
+      </sheets>
+    </workbook>`
+        },
+        {
+          name: 'xl/_rels/workbook.xml.rels',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <Relationships xmlns="http://openxmlformats.org">
+      <Relationship Id="rId1" Type="http://openxmlformats.org/worksheet" Target="worksheets/sheet1.xml"/>
+      <Relationship Id="rId2" Type="http://openxmlformats.org/styles" Target="styles.xml"/>
+    </Relationships>`
+        },
+        {
+          name: 'xl/styles.xml',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <styleSheet xmlns="http://openxmlformats.org">
+      <fonts count="2">
+        <font><sz val="10"/><name val="Calibri"/></font>
+        <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+      </fonts>
+      <fills count="3">
+        <fill><patternFill patternType="none"/></fill>
+        <fill><patternFill patternType="gray125"/></fill>
+        <fill><patternFill patternType="solid"><fgColor rgb="FF0F3562"/></patternFill></fill>
+      </fills>
+      <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+      <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+      <cellXfs count="2">
+        <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+        <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+      </cellXfs>
+    </styleSheet>`
+        },
+        {
+          name: 'xl/worksheets/sheet1.xml',
+          content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <worksheet xmlns="http://openxmlformats.org">
+      ${colsXml}
+      <sheetData>${rowsXml}</sheetData>
+    </worksheet>`
+        }
+      ];
 
-      const blob = new Blob([excelXml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      // Fungsi kemas ZIP murni (Store mode + CRC32) tanpa library eksternal
+      const encoder = new TextEncoder();
+      const crcTable = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[i] = c;
+      }
+      const crc32 = (buf) => {
+        let crc = -1;
+        for (let i = 0; i < buf.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ buf[i]) & 0xFF];
+        return (crc ^ -1) >>> 0;
+      };
+
+      const parts = [];
+      const centralDir = [];
+      let offset = 0;
+
+      files.forEach((f) => {
+        const nameBytes = encoder.encode(f.name);
+        const dataBytes = encoder.encode(f.content);
+        const crc = crc32(dataBytes);
+
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(localHeader.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, dataBytes.length, true);
+        lv.setUint32(22, dataBytes.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        localHeader.set(nameBytes, 30);
+
+        parts.push(localHeader, dataBytes);
+
+        const cdHeader = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(cdHeader.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, dataBytes.length, true);
+        cv.setUint32(24, dataBytes.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        cdHeader.set(nameBytes, 46);
+
+        centralDir.push(cdHeader);
+        offset += localHeader.length + dataBytes.length;
+      });
+
+      const cdSize = centralDir.reduce((sum, b) => sum + b.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+
+      const blob = new Blob([...parts, ...centralDir, eocd], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
 
       const safeProgName = selectedProgram
         ? '_' + selectedProgram.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 25)
         : '_Semua_Program';
       const safeDateName = selectedDate ? `_${selectedDate}` : '_Semua_Tanggal';
-      const fileName = `Rekap_Absensi${safeProgName}${safeDateName}.xls`;
+      const fileName = `Rekap_Absensi${safeProgName}${safeDateName}.xlsx`;
 
       const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
