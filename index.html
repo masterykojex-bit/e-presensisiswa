@@ -22,7 +22,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <!-- Library SheetJS untuk Export Excel (.xlsx) asli -->
-  <script src="https://sheetjs.com"></script>
+  <!-- <script src="https://sheetjs.com"></script> -->
 
   <!-- Google Fonts: Inter & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1690,18 +1690,23 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    function exportRekapToExcel() {
-      // Pastikan library SheetJS sudah termuat
-      if (typeof XLSX === 'undefined') {
-        Swal.fire({
-          icon: 'error',
-          title: 'Library Belum Siap',
-          text: 'Gagal memuat modul Excel. Periksa koneksi internet Anda lalu coba lagi.',
-          confirmButtonColor: '#0F3562'
-        });
-        return;
-      }
+    // Helper otomatis memuat library SheetJS jika belum tersedia di halaman
+    function ensureXlsxLoaded() {
+      return new Promise((resolve, reject) => {
+        if (typeof XLSX !== 'undefined') {
+          resolve();
+          return;
+        }
 
+        const script = document.createElement('script');
+        script.src = 'https://cloudflare.com';
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('Gagal mengunduh library Excel dari CDN.'));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function exportRekapToExcel() {
       const selectedProgram = document.getElementById('admin-filter-program')?.value || '';
       const selectedDate = document.getElementById('admin-filter-date')?.value || '';
 
@@ -1721,13 +1726,26 @@
         return;
       }
 
-      // Susun data dalam bentuk array of objects (otomatis menjadi header kolom di Excel)
+      // Muat library SheetJS secara otomatis jika belum siap
+      try {
+        await ensureXlsxLoaded();
+      } catch (err) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Gagal Memuat Modul Excel',
+          text: 'Pastikan koneksi internet aktif, lalu coba klik Export Excel kembali.',
+          confirmButtonColor: '#0F3562'
+        });
+        return;
+      }
+
+      // Susun data dalam bentuk array of objects
       const excelRows = dataToExport.map((r, index) => {
         const progName = getProgramByRecord(r) || '-';
         return {
           'No': index + 1,
           'Tanggal': r.tanggal || '-',
-          'NIK': String(r.nik || '-'), // Disimpan murni sebagai string/teks agar tidak jadi E+15
+          'NIK': String(r.nik || '-'),
           'Nama Peserta': r.nama || '-',
           'Nama Program': progName,
           'Jenis Presensi': r.jenisPresensi || 'Presensi Harian',
@@ -1745,21 +1763,20 @@
       // Buat worksheet dari JSON
       const worksheet = XLSX.utils.json_to_sheet(excelRows);
 
-      // Atur lebar kolom otomatis menyesuaikan teks terpanjang di setiap kolom
+      // Atur lebar kolom otomatis (Perbaikan: ambil header dari objek pertama excelRows[0])
       const headers = Object.keys(excelRows[0]);
       worksheet['!cols'] = headers.map((key) => {
         const maxLen = Math.max(
           key.length,
           ...excelRows.map((row) => String(row[key] || '').length)
         );
-        // Batasi lebar maksimal 45 karakter agar kolom lokasi/link tidak terlalu lebar
         return { wch: Math.min(maxLen + 3, 45) };
       });
 
       // Paksa tipe sel kolom NIK (kolom ke-3 / indeks C) menjadi String ('s')
       const range = XLSX.utils.decode_range(worksheet['!ref']);
       for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-        const cellAddress = XLSX.utils.encode_cell({ r: R, c: 2 }); // c: 2 adalah kolom NIK
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: 2 });
         if (worksheet[cellAddress]) {
           worksheet[cellAddress].t = 's';
         }
