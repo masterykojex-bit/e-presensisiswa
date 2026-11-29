@@ -4,22 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>e-Presensi Siswa - BBPVP Semarang</title>
+
   <!-- Favicon & Thumbnail Icon Kemnaker -->
   <link rel="icon" type="image/png" href="https://upload.wikimedia.org/wikipedia/commons/9/98/Logo_Kementerian_Ketenagakerjaan_%282016%29.png">
   <link rel="apple-touch-icon" href="https://upload.wikimedia.org/wikipedia/commons/9/98/Logo_Kementerian_Ketenagakerjaan_%282016%29.png">
   <meta property="og:title" content="e-Presensi Siswa - BBPVP Semarang">
   <meta property="og:description" content="Sistem Absensi Digital Peserta Pelatihan BBPVP Semarang">
   <meta property="og:image" content="https://upload.wikimedia.org/wikipedia/commons/9/98/Logo_Kementerian_Ketenagakerjaan_%282016%29.png">
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+
   <!-- SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
   <!-- html2pdf.js untuk Unduh PDF Langsung di HP tanpa Printer -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <!-- Library SheetJS untuk Export Excel (.xlsx) asli -->
+  <script src="https://sheetjs.com"></script>
+
   <!-- Google Fonts: Inter & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -940,11 +949,35 @@
       <!-- SUB-VIEW B: HASIL ABSENSI -->
       <div id="admin-rekap-view" class="hidden mt-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="date" id="admin-filter-date" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white outline-none focus:border-[#0F3562]">
+            
+            <select id="admin-filter-program" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 outline-none focus:border-[#0F3562] max-w-[200px] truncate">
+              <option value="">Semua Program</option>
+            </select>
+
+            <button id="btn-filter-date" type="button" class="px-3 py-1.5 rounded-xl bg-[#0F3562] hover:bg-[#0b284b] text-white text-xs font-semibold transition-colors cursor-pointer">Filter</button>
+            <button id="btn-filter-all-date" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">Semua</button>
+          </div>
+
+          <!-- Bagian Kanan: Jumlah Data & Tombol Export -->
+          <div class="flex items-center gap-2.5">
+            <span id="admin-rekap-count" class="text-xs font-semibold text-slate-500">0 Data</span>
+            <button id="btn-export-rekap" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+              </svg>
+              Export Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
           <div class="flex items-center gap-2">
-            <input type="date" id="admin-filter-date" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white">
+            <input type="date" id="admin-filter-date" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"> -->
 
             <!-- PASTIKAN BARIS SELECT INI ADA DI HTML ANDA -->
-            <select id="admin-filter-program" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 max-w-[200px]">
+            <!-- <select id="admin-filter-program" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 max-w-[200px]">
               <option value="">Semua Program</option>
             </select>
 
@@ -952,7 +985,7 @@
             <button id="btn-filter-all-date" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">Semua</button>
           </div>
           <span id="admin-rekap-count" class="text-xs font-semibold text-slate-500">0 Data</span>
-        </div>
+        </div> -->
 
         <div class="overflow-x-auto max-h-[56vh] overflow-y-auto border border-slate-200 rounded-2xl">
           <table class="w-full text-left border-collapse text-xs">
@@ -1649,24 +1682,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    // window.switchMainTab = function(tabName) {
-    //   hideAllMainViews();
-    //   const navBeranda = document.getElementById('nav-beranda');
-    //   const navAdmin = document.getElementById('nav-admin');
-    //   const navUser = document.getElementById('nav-user');
-
-    //   if (tabName === 'user') {
-    //     document.getElementById('view-user').classList.remove('hidden');
-    //     if (navUser) navUser.className = 'flex flex-col items-center justify-center gap-1 text-[#0F3562] font-semibold transition-colors cursor-pointer';
-    //     if (navBeranda) navBeranda.className = 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium transition-colors cursor-pointer';
-    //   } else {
-    //     document.getElementById('view-beranda').classList.remove('hidden');
-    //     if (navBeranda) navBeranda.className = 'flex flex-col items-center justify-center gap-1 text-[#0F3562] font-semibold transition-colors cursor-pointer';
-    //     if (navUser) navUser.className = 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium transition-colors cursor-pointer';
-    //   }
-    //   window.scrollTo({ top: 0, behavior: 'smooth' });
-    // };
-
     window.handleLihatSemua = function() {
       hideAllMainViews();
       document.getElementById('view-rekap-semua').classList.remove('hidden');
@@ -1674,6 +1689,99 @@
       renderRekapSemuaList();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
+
+    function exportRekapToExcel() {
+      // Pastikan library SheetJS sudah termuat
+      if (typeof XLSX === 'undefined') {
+        Swal.fire({
+          icon: 'error',
+          title: 'Library Belum Siap',
+          text: 'Gagal memuat modul Excel. Periksa koneksi internet Anda lalu coba lagi.',
+          confirmButtonColor: '#0F3562'
+        });
+        return;
+      }
+
+      const selectedProgram = document.getElementById('admin-filter-program')?.value || '';
+      const selectedDate = document.getElementById('admin-filter-date')?.value || '';
+
+      // Ambil data yang sedang tampil sesuai filter program aktif
+      const dataToExport = (allRekapRecordsCache || []).filter((r) => {
+        if (!selectedProgram) return true;
+        return getProgramByRecord(r) === selectedProgram;
+      });
+
+      if (dataToExport.length === 0) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Data Kosong',
+          text: 'Tidak ada data absensi untuk diexport pada filter saat ini.',
+          confirmButtonColor: '#0F3562'
+        });
+        return;
+      }
+
+      // Susun data dalam bentuk array of objects (otomatis menjadi header kolom di Excel)
+      const excelRows = dataToExport.map((r, index) => {
+        const progName = getProgramByRecord(r) || '-';
+        return {
+          'No': index + 1,
+          'Tanggal': r.tanggal || '-',
+          'NIK': String(r.nik || '-'), // Disimpan murni sebagai string/teks agar tidak jadi E+15
+          'Nama Peserta': r.nama || '-',
+          'Nama Program': progName,
+          'Jenis Presensi': r.jenisPresensi || 'Presensi Harian',
+          'Jam Masuk': r.checkIn || '-',
+          'Jam Pulang': r.checkOut || '-',
+          'Status': r.status || '-',
+          'Durasi': r.durasi || '-',
+          'Lokasi Masuk': r.lokasiIn || '-',
+          'Link Foto Masuk': r.fotoIn || '-',
+          'Link TTD Masuk': r.ttdIn || '-',
+          'Link Foto Pulang': r.fotoOut || '-'
+        };
+      });
+
+      // Buat worksheet dari JSON
+      const worksheet = XLSX.utils.json_to_sheet(excelRows);
+
+      // Atur lebar kolom otomatis menyesuaikan teks terpanjang di setiap kolom
+      const headers = Object.keys(excelRows[0]);
+      worksheet['!cols'] = headers.map((key) => {
+        const maxLen = Math.max(
+          key.length,
+          ...excelRows.map((row) => String(row[key] || '').length)
+        );
+        // Batasi lebar maksimal 45 karakter agar kolom lokasi/link tidak terlalu lebar
+        return { wch: Math.min(maxLen + 3, 45) };
+      });
+
+      // Paksa tipe sel kolom NIK (kolom ke-3 / indeks C) menjadi String ('s')
+      const range = XLSX.utils.decode_range(worksheet['!ref']);
+      for (let R = range.s.r + 1; R <= range.e.r; ++R) {
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: 2 }); // c: 2 adalah kolom NIK
+        if (worksheet[cellAddress]) {
+          worksheet[cellAddress].t = 's';
+        }
+      }
+
+      // Buat workbook dan tambahkan sheet
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap Absensi');
+
+      // Buat nama file dinamis sesuai filter
+      const safeProgName = selectedProgram
+        ? '_' + selectedProgram.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 25)
+        : '_Semua_Program';
+      const safeDateName = selectedDate ? `_${selectedDate}` : '_Semua_Tanggal';
+      const fileName = `Rekap_Absensi${safeProgName}${safeDateName}.xlsx`;
+
+      // Unduh file .xlsx asli
+      XLSX.writeFile(workbook, fileName);
+    }
+
+    // Pasang event listener pada tombol Export
+    document.getElementById('btn-export-rekap')?.addEventListener('click', exportRekapToExcel);
 
     function renderRekapPresensiList() {
       const container = document.getElementById('beranda-rekap-list');
@@ -3086,58 +3194,6 @@
       renderAdminRekapTable();
     });
 
-    // async function loadAdminRekap(dateFilter) {
-    //   const tbody = document.getElementById('admin-rekap-tbody');
-    //   const countEl = document.getElementById('admin-rekap-count');
-    //   tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Memuat data absensi...</td></tr>`;
-
-    //   try {
-    //     const res = await callBackend('getAttendanceRecords', { pin: adminSessionPin, dateFilter: dateFilter });
-    //     if (!res || !res.success) {
-    //       tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-rose-500">${res ? res.message : 'Gagal memuat'}</td></tr>`;
-    //       return;
-    //     }
-    //     const rows = res.records || [];
-    //     countEl.textContent = `${rows.length} Data`;
-
-    //     if (rows.length === 0) {
-    //       tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Tidak ada data absensi.</td></tr>`;
-    //       return;
-    //     }
-
-    //     tbody.innerHTML = rows.map((r) => `
-    //       <tr class="hover:bg-slate-50">
-    //         <td class="p-3 font-medium text-slate-700 whitespace-nowrap">${r.tanggal}</td>
-    //         <td class="p-3">
-    //           <p class="font-bold text-slate-800">${r.nama}</p>
-    //           <p class="text-[11px] text-slate-400">${r.nik}</p>
-    //         </td>
-    //         <td class="p-3 whitespace-nowrap">
-    //           <span class="px-2 py-0.5 rounded-md bg-sky-50 text-[#0F3562] font-semibold text-[11px]">${r.jenisPresensi || 'Presensi Harian'}</span>
-    //         </td>
-    //         <td class="p-3 whitespace-nowrap">
-    //           <span class="text-emerald-600 font-bold">${r.checkIn}</span> /
-    //           <span class="text-rose-500 font-bold">${r.checkOut}</span>
-    //         </td>
-    //         <td class="p-3">
-    //           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'TERLAMBAT' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">${r.status}</span>
-    //           <p class="text-[11px] text-slate-500 mt-0.5">${r.durasi}</p>
-    //         </td>
-    //         <td class="p-3 space-y-1 text-[11px]">
-    //           <p class="text-slate-600 max-w-[180px] truncate" title="${r.lokasiIn || '-'}">In: ${r.lokasiIn || '-'}</p>
-    //           <div class="flex gap-2">
-    //             ${r.fotoIn ? `<a href="${r.fotoIn}" target="_blank" class="text-[#148296] underline font-semibold">Foto In</a>` : ''}
-    //             ${r.ttdIn ? `<a href="${r.ttdIn}" target="_blank" class="text-[#0F3562] underline font-semibold">TTD In</a>` : ''}
-    //             ${r.fotoOut ? `<a href="${r.fotoOut}" target="_blank" class="text-rose-600 underline font-semibold">Foto Out</a>` : ''}
-    //           </div>
-    //         </td>
-    //       </tr>
-    //     `).join('');
-    //   } catch (err) {
-    //     tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-rose-500">${err.message}</td></tr>`;
-    //   }
-    // }
-
     async function loadAdminStudents() {
       const tbody = document.getElementById('admin-students-tbody');
       tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Memuat data peserta...</td></tr>`;
@@ -3323,7 +3379,7 @@
         const pinVal = document.getElementById('input-admin-pin').value.trim();
         const btn = document.getElementById('btn-verify-pin');
         btn.disabled = true;
-        btn.textContent = 'memproses';
+        btn.textContent = 'memproses ...';
 
         try {
           const res = await callBackend('verifyAdminPin', { pin: pinVal });
