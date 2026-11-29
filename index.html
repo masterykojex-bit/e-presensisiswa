@@ -3323,7 +3323,7 @@
         const pinVal = document.getElementById('input-admin-pin').value.trim();
         const btn = document.getElementById('btn-verify-pin');
         btn.disabled = true;
-        btn.textContent = '...';
+        btn.textContent = 'memproses';
 
         try {
           const res = await callBackend('verifyAdminPin', { pin: pinVal });
