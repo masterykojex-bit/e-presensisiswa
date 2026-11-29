@@ -1706,7 +1706,7 @@
       });
     }
 
-    async function exportRekapToExcel() {
+    function exportRekapToExcel() {
       const selectedProgram = document.getElementById('admin-filter-program')?.value || '';
       const selectedDate = document.getElementById('admin-filter-date')?.value || '';
 
@@ -1726,75 +1726,114 @@
         return;
       }
 
-      // Muat library SheetJS secara otomatis jika belum siap
-      try {
-        await ensureXlsxLoaded();
-      } catch (err) {
-        Swal.fire({
-          icon: 'error',
-          title: 'Gagal Memuat Modul Excel',
-          text: 'Pastikan koneksi internet aktif, lalu coba klik Export Excel kembali.',
-          confirmButtonColor: '#0F3562'
-        });
-        return;
-      }
+      // Helper escape karakter khusus XML
+      const escXml = (val) => String(val ?? '-')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 
-      // Susun data dalam bentuk array of objects
-      const excelRows = dataToExport.map((r, index) => {
+      const headers = [
+        { label: 'No', width: 35 },
+        { label: 'Tanggal', width: 85 },
+        { label: 'NIK', width: 120 },
+        { label: 'Nama Peserta', width: 160 },
+        { label: 'Nama Program', width: 180 },
+        { label: 'Jenis Presensi', width: 110 },
+        { label: 'Jam Masuk', width: 75 },
+        { label: 'Jam Pulang', width: 75 },
+        { label: 'Status', width: 85 },
+        { label: 'Durasi', width: 85 },
+        { label: 'Lokasi Masuk', width: 200 },
+        { label: 'Link Foto Masuk', width: 160 },
+        { label: 'Link TTD Masuk', width: 160 },
+        { label: 'Link Foto Pulang', width: 160 }
+      ];
+
+      // Buat definisi lebar kolom
+      const colsXml = headers.map(h => `<Column ss:AutoFitWidth="0" ss:Width="${h.width}"/>`).join('');
+
+      // Buat baris Header (Tebal & Latar Biru Tua #0F3562)
+      const headerRowXml = `<Row ss:Height="24">` +
+        headers.map(h => `<Cell ss:StyleID="HeaderStyle"><Data ss:Type="String">${escXml(h.label)}</Data></Cell>`).join('') +
+        `</Row>`;
+
+      // Buat baris data
+      const dataRowsXml = dataToExport.map((r, index) => {
         const progName = getProgramByRecord(r) || '-';
-        return {
-          'No': index + 1,
-          'Tanggal': r.tanggal || '-',
-          'NIK': String(r.nik || '-'),
-          'Nama Peserta': r.nama || '-',
-          'Nama Program': progName,
-          'Jenis Presensi': r.jenisPresensi || 'Presensi Harian',
-          'Jam Masuk': r.checkIn || '-',
-          'Jam Pulang': r.checkOut || '-',
-          'Status': r.status || '-',
-          'Durasi': r.durasi || '-',
-          'Lokasi Masuk': r.lokasiIn || '-',
-          'Link Foto Masuk': r.fotoIn || '-',
-          'Link TTD Masuk': r.ttdIn || '-',
-          'Link Foto Pulang': r.fotoOut || '-'
-        };
-      });
+        const cells = [
+          { type: 'Number', val: index + 1 },
+          { type: 'String', val: r.tanggal || '-' },
+          { type: 'String', val: String(r.nik || '-') }, // Teks murni, NIK aman 100%
+          { type: 'String', val: r.nama || '-' },
+          { type: 'String', val: progName },
+          { type: 'String', val: r.jenisPresensi || 'Presensi Harian' },
+          { type: 'String', val: r.checkIn || '-' },
+          { type: 'String', val: r.checkOut || '-' },
+          { type: 'String', val: r.status || '-' },
+          { type: 'String', val: r.durasi || '-' },
+          { type: 'String', val: r.lokasiIn || '-' },
+          { type: 'String', val: r.fotoIn || '-' },
+          { type: 'String', val: r.ttdIn || '-' },
+          { type: 'String', val: r.fotoOut || '-' }
+        ];
 
-      // Buat worksheet dari JSON
-      const worksheet = XLSX.utils.json_to_sheet(excelRows);
+        return `<Row ss:Height="20">` +
+          cells.map(c => `<Cell ss:StyleID="CellStyle"><Data ss:Type="${c.type}">${escXml(c.val)}</Data></Cell>`).join('') +
+          `</Row>`;
+      }).join('');
 
-      // Atur lebar kolom otomatis (Perbaikan: ambil header dari objek pertama excelRows[0])
-      const headers = Object.keys(excelRows[0]);
-      worksheet['!cols'] = headers.map((key) => {
-        const maxLen = Math.max(
-          key.length,
-          ...excelRows.map((row) => String(row[key] || '').length)
-        );
-        return { wch: Math.min(maxLen + 3, 45) };
-      });
+      // Struktur lengkap Microsoft Excel SpreadsheetML
+      const excelXml = `<?xml version="1.0" encoding="UTF-8"?>
+    <?mso-application progid="Excel.Sheet"?>
+    <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+      xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+      <Styles>
+        <Style ss:ID="HeaderStyle">
+          <Font ss:Bold="1" ss:Color="#FFFFFF" ss:Size="10"/>
+          <Interior ss:Color="#0F3562" ss:Pattern="Solid"/>
+          <Alignment ss:Vertical="Center" ss:Horizontal="Center"/>
+          <Borders>
+            <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+            <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#CBD5E1"/>
+          </Borders>
+        </Style>
+        <Style ss:ID="CellStyle">
+          <Font ss:Size="10"/>
+          <Alignment ss:Vertical="Center"/>
+          <Borders>
+            <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/>
+            <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/>
+          </Borders>
+        </Style>
+      </Styles>
+      <Worksheet ss:Name="Rekap Absensi">
+        <Table>
+          ${colsXml}
+          ${headerRowXml}
+          ${dataRowsXml}
+        </Table>
+      </Worksheet>
+    </Workbook>`;
 
-      // Paksa tipe sel kolom NIK (kolom ke-3 / indeks C) menjadi String ('s')
-      const range = XLSX.utils.decode_range(worksheet['!ref']);
-      for (let R = range.s.r + 1; R <= range.e.r; ++R) {
-        const cellAddress = XLSX.utils.encode_cell({ r: R, c: 2 });
-        if (worksheet[cellAddress]) {
-          worksheet[cellAddress].t = 's';
-        }
-      }
+      const blob = new Blob([excelXml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
 
-      // Buat workbook dan tambahkan sheet
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap Absensi');
-
-      // Buat nama file dinamis sesuai filter
       const safeProgName = selectedProgram
         ? '_' + selectedProgram.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 25)
         : '_Semua_Program';
       const safeDateName = selectedDate ? `_${selectedDate}` : '_Semua_Tanggal';
-      const fileName = `Rekap_Absensi${safeProgName}${safeDateName}.xlsx`;
+      const fileName = `Rekap_Absensi${safeProgName}${safeDateName}.xls`;
 
-      // Unduh file .xlsx asli
-      XLSX.writeFile(workbook, fileName);
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     }
 
     // Pasang event listener pada tombol Export
